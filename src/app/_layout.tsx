@@ -1,18 +1,44 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
-import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
+import * as Notifications from "expo-notifications";
+import { router, Stack } from "expo-router";
+import { useEffect } from "react";
+import { Platform } from "react-native";
+import { isSubject } from "../subjects";
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
+if (Platform.OS !== "web") {
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+      shouldShowBanner: true,
+      shouldShowList: true,
+      shouldPlaySound: true,
+      shouldSetBadge: false,
+    }),
+  });
+}
 
-SplashScreen.preventAutoHideAsync();
+function openFrom(notification: Notifications.Notification) {
+  const subject = notification.request.content.data?.subject;
+  if (isSubject(subject)) {
+    router.push({ pathname: "/subject/[name]", params: { name: subject } });
+  }
+}
 
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
-  return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <AppTabs />
-    </ThemeProvider>
-  );
+export default function RootLayout() {
+  useEffect(() => {
+    if (Platform.OS === "web") return;
+    const subscription = Notifications.addNotificationResponseReceivedListener(response => {
+      openFrom(response.notification);
+      Notifications.clearLastNotificationResponse();
+    });
+    const launch = Notifications.getLastNotificationResponse();
+    if (launch) {
+      openFrom(launch.notification);
+      Notifications.clearLastNotificationResponse();
+    }
+    return () => subscription.remove();
+  }, []);
+
+  return <Stack>
+    <Stack.Screen name="index" options={{ title: "Study Buddy" }} />
+    <Stack.Screen name="subject/[name]" options={{ title: "Study session" }} />
+  </Stack>;
 }
